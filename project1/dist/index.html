@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>天气预报</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    @layer utilities {
+      .glass {
+        background: rgba(255, 255, 255, 0.1);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+      }
+      .glass-dark {
+        background: rgba(0, 0, 0, 0.1);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+      }
+    }
+    .weather-icon {
+      font-size: 4rem;
+      animation: float 3s ease-in-out infinite;
+    }
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-10px); }
+    }
+    .search-input:focus {
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3);
+    }
+    .fade-in {
+      animation: fadeIn 0.5s ease-in-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .spinner {
+      border: 3px solid rgba(255, 255, 255, 0.3);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            primary: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              200: '#bfdbfe',
+              300: '#93c5fd',
+              400: '#60a5fa',
+              500: '#3b82f6',
+              600: '#2563eb',
+              700: '#1d4ed8',
+              800: '#1e40af',
+              900: '#1e3a8a',
+            }
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-blue-400 via-purple-500 to-pink-500 dark:from-slate-800 dark:via-slate-900 dark:to-gray-900 transition-all duration-500">
+  <div class="container mx-auto px-4 py-6 max-w-4xl">
+    <header class="flex items-center justify-between mb-8">
+      <div class="flex items-center gap-3">
+        <i class="fas fa-cloud-sun text-3xl text-white"></i>
+        <h1 class="text-2xl font-bold text-white">天气预报</h1>
+      </div>
+      <button id="theme-toggle" class="p-3 rounded-full glass-dark hover:bg-white/20 transition-colors">
+        <i id="theme-icon" class="fas fa-moon text-white text-xl"></i>
+      </button>
+    </header>
+
+    <div class="relative mb-8">
+      <div class="flex gap-2">
+        <div class="relative flex-1">
+          <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"></i>
+          <input 
+            type="text" 
+            id="search-input" 
+            placeholder="搜索城市（中文或英文）" 
+            class="search-input w-full pl-12 pr-4 py-4 rounded-2xl bg-white/20 border border-white/30 text-white placeholder-gray-300 focus:border-white/50 transition-colors"
+          />
+        </div>
+        <button id="search-btn" class="px-6 py-4 rounded-2xl bg-white text-blue-600 font-semibold hover:bg-white/90 transition-colors">
+          搜索
+        </button>
+      </div>
+      <div id="search-suggestions" class="absolute top-full left-0 right-0 mt-2 bg-white/95 dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden z-10 hidden">
+      </div>
+    </div>
+
+    <div id="loading" class="flex flex-col items-center justify-center py-16 hidden">
+      <div class="spinner w-12 h-12 mb-4"></div>
+      <p class="text-white text-lg">正在获取天气数据...</p>
+    </div>
+
+    <div id="error-message" class="glass rounded-2xl p-6 mb-8 hidden">
+      <div class="flex items-center gap-3">
+        <i class="fas fa-exclamation-circle text-red-400 text-xl"></i>
+        <p id="error-text" class="text-white"></p>
+      </div>
+    </div>
+
+    <div id="weather-content" class="space-y-6 hidden">
+      <div class="glass rounded-2xl p-6 fade-in">
+        <div class="flex flex-col md:flex-row items-center justify-between gap-6">
+          <div class="text-center md:text-left">
+            <h2 id="city-name" class="text-3xl font-bold text-white mb-2">北京</h2>
+            <p id="current-time" class="text-white/70">2024年1月1日 12:00</p>
+          </div>
+          <div class="flex items-center gap-6">
+            <div class="text-center">
+              <div id="weather-icon" class="weather-icon text-white">☀️</div>
+              <p id="weather-condition" class="text-white/80 mt-2">晴天</p>
+            </div>
+            <div class="text-center">
+              <span id="current-temp" class="text-6xl font-bold text-white">-</span>
+              <span class="text-3xl text-white/70">°C</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="glass rounded-xl p-4 text-center">
+          <i class="fas fa-tint text-blue-300 text-2xl mb-2"></i>
+          <p class="text-white/60 text-sm">湿度</p>
+          <p id="humidity" class="text-white text-xl font-semibold">-%</p>
+        </div>
+        <div class="glass rounded-xl p-4 text-center">
+          <i class="fas fa-wind text-green-300 text-2xl mb-2"></i>
+          <p class="text-white/60 text-sm">风力</p>
+          <p id="wind-speed" class="text-white text-xl font-semibold">- m/s</p>
+        </div>
+        <div class="glass rounded-xl p-4 text-center">
+          <i class="fas fa-feather text-orange-300 text-2xl mb-2"></i>
+          <p class="text-white/60 text-sm">体感温度</p>
+          <p id="feels-like" class="text-white text-xl font-semibold">-°C</p>
+        </div>
+        <div class="glass rounded-xl p-4 text-center">
+          <i class="fas fa-eye text-purple-300 text-2xl mb-2"></i>
+          <p class="text-white/60 text-sm">能见度</p>
+          <p id="visibility" class="text-white text-xl font-semibold">- km</p>
+        </div>
+      </div>
+
+      <div class="glass rounded-2xl p-6">
+        <h3 class="text-white text-lg font-semibold mb-4">未来3天预报</h3>
+        <div class="grid grid-cols-3 gap-4">
+          <div id="day1" class="text-center">
+            <p class="text-white/70 text-sm mb-2">明天</p>
+            <div id="day1-icon" class="text-4xl mb-2">☀️</div>
+            <p class="text-white font-semibold"><span id="day1-high">-</span>°C / <span id="day1-low">-</span>°C</p>
+            <p class="text-white/60 text-sm mt-1">降水 <span id="day1-precip">-</span>%</p>
+          </div>
+          <div id="day2" class="text-center">
+            <p class="text-white/70 text-sm mb-2">后天</p>
+            <div id="day2-icon" class="text-4xl mb-2">☀️</div>
+            <p class="text-white font-semibold"><span id="day2-high">-</span>°C / <span id="day2-low">-</span>°C</p>
+            <p class="text-white/60 text-sm mt-1">降水 <span id="day2-precip">-</span>%</p>
+          </div>
+          <div id="day3" class="text-center">
+            <p class="text-white/70 text-sm mb-2">大后天</p>
+            <div id="day3-icon" class="text-4xl mb-2">☀️</div>
+            <p class="text-white font-semibold"><span id="day3-high">-</span>°C / <span id="day3-low">-</span>°C</p>
+            <p class="text-white/60 text-sm mt-1">降水 <span id="day3-precip">-</span>%</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="mt-12 text-center text-white/50 text-sm">
+      <p>数据来源: Open-Meteo API</p>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
